@@ -4,17 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="iPhone Solo" />
-  <meta name="theme-color" content="#000000" />
-  <title>iPhone Solo — Duo</title>
+  <title>iPhone Solo</title>
   <style>
-    :root {
-      --glass-bg: rgba(28, 28, 32, 0.62);
-      --glass-border: rgba(255, 255, 255, 0.22);
-      --glass-btn: rgba(255, 255, 255, 0.14);
-    }
     * {
       box-sizing: border-box;
       margin: 0;
@@ -22,10 +15,8 @@
       -webkit-tap-highlight-color: transparent;
     }
     html, body {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
+      width: 100vw;
+      height: 100vh;
       overflow: hidden;
       background: #000;
       color: #fff;
@@ -36,33 +27,31 @@
     }
     #glcanvas {
       position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
       display: block;
       z-index: 1;
     }
 
-    /* 液態玻璃懸浮控制台 */
     #panel {
       position: fixed;
-      left: 14px;
-      right: 14px;
-      bottom: max(16px, env(safe-area-inset-bottom));
+      left: 16px;
+      right: 16px;
+      bottom: calc(18px + env(safe-area-inset-bottom));
       z-index: 20;
       padding: 20px 18px 18px;
-      border-radius: 34px;
-      background: var(--glass-bg);
-      backdrop-filter: blur(36px) saturate(190%);
-      -webkit-backdrop-filter: blur(36px) saturate(190%);
-      border: 1px solid var(--glass-border);
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-      max-height: 82dvh;
-      overflow-y: auto;
-      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease, visibility 0.3s;
+      border-radius: 32px;
+      background: rgba(28, 28, 32, 0.65);
+      backdrop-filter: blur(32px) saturate(180%);
+      -webkit-backdrop-filter: blur(32px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease, visibility 0.28s;
     }
     #panel.hidden {
-      transform: translateY(32px) scale(0.97);
+      transform: translateY(28px);
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
@@ -87,13 +76,12 @@
       padding: 8px 15px;
       border-radius: 999px;
       border: 1px solid rgba(255, 255, 255, 0.25);
-      background: var(--glass-btn);
+      background: rgba(255, 255, 255, 0.14);
       color: #fff;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
     }
-    .pill:active { background: rgba(255, 255, 255, 0.26); }
 
     .btn-row {
       display: grid;
@@ -105,7 +93,7 @@
       padding: 13px 14px;
       border-radius: 17px;
       border: 1px solid rgba(255, 255, 255, 0.2);
-      background: var(--glass-btn);
+      background: rgba(255, 255, 255, 0.14);
       color: #fff;
       font-size: 14px;
       font-weight: 600;
@@ -114,10 +102,6 @@
       display: flex;
       align-items: center;
       justify-content: center;
-    }
-    .glass-action:active {
-      background: rgba(255, 255, 255, 0.25);
-      transform: scale(0.98);
     }
 
     .sliders {
@@ -195,12 +179,12 @@
 
     <div class="sliders">
       <div class="slider-block">
-        <div class="slider-top"><span id="lBlur">Gaussian Blur</span><span id="vBlur">1.10</span></div>
-        <input type="range" id="sBlur" min="0" max="2.2" step="0.05" value="1.10" />
+        <div class="slider-top"><span id="lBlur">Blur Amount</span><span id="vBlur">1.15</span></div>
+        <input type="range" id="sBlur" min="0" max="2.2" step="0.05" value="1.15" />
       </div>
       <div class="slider-block">
-        <div class="slider-top"><span id="lFold">Duo Fold Depth</span><span id="vFold">0.80</span></div>
-        <input type="range" id="sFold" min="0" max="1.5" step="0.05" value="0.80" />
+        <div class="slider-top"><span id="lStretch">Hinge Stretch</span><span id="vStretch">0.85</span></div>
+        <input type="range" id="sStretch" min="0" max="1.6" step="0.05" value="0.85" />
       </div>
       <div class="slider-block">
         <div class="slider-top"><span id="lSens">Gyro Sensitivity</span><span id="vSens">1.25x</span></div>
@@ -220,21 +204,6 @@
   </div>
 
   <script>
-    // 加入主畫面 Standalone 設定
-    const manifest = {
-      name: 'iPhone Solo',
-      short_name: 'iPhone Solo',
-      display: 'standalone',
-      orientation: 'portrait',
-      background_color: '#000000',
-      theme_color: '#000000',
-      start_url: './'
-    };
-    const mLink = document.createElement('link');
-    mLink.rel = 'manifest';
-    mLink.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
-    document.head.appendChild(mLink);
-
     const canvas = document.getElementById('glcanvas');
     const gl = canvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'high-performance' });
     const bgVideo = document.getElementById('bgVideo');
@@ -245,23 +214,19 @@
     const fsBtn = document.getElementById('fsBtn');
     const langSel = document.getElementById('langSel');
 
-    const cfg = {
-      blur: 1.10,
-      fold: 0.80,
-      sens: 1.25
-    };
+    const cfg = { blur: 1.15, stretch: 0.85, sens: 1.25 };
 
     const dict = {
       en: {
         title: 'Settings', recenter: 'Recenter', done: 'Done',
         choose: 'Choose image or video', fs: 'Fullscreen',
-        blur: 'Gaussian Blur', fold: 'Duo Fold Depth', sens: 'Gyro Sensitivity',
+        blur: 'Blur Amount', stretch: 'Hinge Stretch', sens: 'Gyro Sensitivity',
         lang: 'Language', tip: 'Double-tap screen anytime to open Settings'
       },
       zh: {
         title: '設定', recenter: '歸零', done: '完成',
         choose: '選擇圖片或影片', fs: '全螢幕',
-        blur: '高斯模糊', fold: 'Duo 折疊深度', sens: '陀螺儀靈敏度',
+        blur: '模糊強度', stretch: '鉸鏈拉伸', sens: '陀螺儀靈敏度',
         lang: '語言', tip: '雙擊螢幕任意處可重新開啟設定'
       }
     };
@@ -274,7 +239,7 @@
       document.getElementById('tChoose').textContent = d.choose;
       fsBtn.textContent = d.fs;
       document.getElementById('lBlur').textContent = d.blur;
-      document.getElementById('lFold').textContent = d.fold;
+      document.getElementById('lStretch').textContent = d.stretch;
       document.getElementById('lSens').textContent = d.sens;
       document.getElementById('lLang').textContent = d.lang;
       document.getElementById('tTip').textContent = d.tip;
@@ -290,7 +255,7 @@
       });
     };
     bindRange('sBlur', 'vBlur', 'blur');
-    bindRange('sFold', 'vFold', 'fold');
+    bindRange('sStretch', 'vStretch', 'stretch');
     bindRange('sSens', 'vSens', 'sens', 'x');
 
     let gyroReady = false;
@@ -340,18 +305,12 @@
       g.addColorStop(0, '#141720'); g.addColorStop(0.5, '#2b3344'); g.addColorStop(1, '#0e1117');
       ctx.fillStyle = g; ctx.fillRect(0, 0, c.width, c.height);
 
-      ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 95;
-      ctx.beginPath(); ctx.moveTo(-120, 620); ctx.bezierCurveTo(450, 260, 720, 1450, 1320, 1080); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-120, 1700); ctx.bezierCurveTo(500, 1320, 780, 2260, 1320, 1880); ctx.stroke();
-
       const cols = ['#38bdf8','#a855f7','#22c55e','#f97316','#ec4899','#6366f1','#14b8a6','#eab308','#ef4444','#3b82f6','#8b5cf6','#10b981'];
       for (let r = 0; r < 5; r++) {
         for (let col = 0; col < 4; col++) {
           const x = 110 + col * 255, y = 320 + r * 320;
           ctx.fillStyle = cols[(r * 4 + col) % cols.length];
           ctx.beginPath(); ctx.roundRect(x, y, 180, 180, 42); ctx.fill();
-          ctx.fillStyle = 'rgba(255,255,255,0.85)';
-          ctx.beginPath(); ctx.arc(x + 90, y + 90, 42, 0, Math.PI * 2); ctx.fill();
         }
       }
       return c;
@@ -380,7 +339,6 @@
       }
     `;
 
-    // 真正均勻柔和的高斯模糊（無拉伸、無方向性拉絲）
     const fsGauss = `
       precision highp float;
       uniform sampler2D u_src;
@@ -407,50 +365,35 @@
       }
     `;
 
-    // 滿版貼合無黑邊 + iPhone Duo 雙屏折疊視差與柔和高斯混合
     const fsFinal = `
       precision highp float;
       uniform sampler2D u_sharp;
       uniform sampler2D u_blurred;
-      uniform vec2 u_tilt;
+      uniform float u_tilt;
       uniform float u_blurAmt;
-      uniform float u_foldAmt;
+      uniform float u_stretchAmt;
       varying vec2 v_uv;
 
       void main() {
-        // 完整貼合螢幕（不做裁切與內縮黑邊）
         vec2 uv = v_uv;
-        float tx = u_tilt.x;
-        float ty = u_tilt.y;
-        float absX = clamp(abs(tx), 0.0, 1.0);
-        float absY = clamp(abs(ty), 0.0, 1.0);
-
-        // iPhone Duo 雙屏折疊視差感：
-        // 以畫面中央為 Duo 開闔軸線，向一側傾斜時，對應側產生立體折疊視差位移與深度漸層
-        float xFromCenter = (uv.x - 0.5) * 2.0; // -1.0 (左屏) ~ +1.0 (右屏)
-        float yFromCenter = (uv.y - 0.5) * 2.0;
-
-        // 雙屏偏轉位移：同向側向後折疊偏移，反向側微幅抬升，形成雙螢幕立體開闔感
-        float sideBias = (tx >= 0.0) ? clamp(0.5 - uv.x, 0.0, 1.0) : clamp(uv.x - 0.5, 0.0, 1.0);
-        float parallaxX = -tx * 0.045 * u_foldAmt * sideBias;
-        float parallaxY = -tx * 0.035 * u_foldAmt * sideBias * yFromCenter + ty * 0.025 * u_foldAmt;
-
-        // 邊界 clamp 確保永遠不會出現黑邊或斜黑塊
-        vec2 sampleUv = clamp(uv + vec2(parallaxX, parallaxY), 0.001, 0.999);
+        float absTilt = clamp(abs(u_tilt), 0.0, 1.0);
+        float hingeDist = (u_tilt >= 0.0) ? (1.0 - uv.x) : uv.x;
+        float stretchFactor = pow(clamp(hingeDist, 0.0, 1.0), 1.35) * absTilt * u_stretchAmt;
+        float dirSign = (u_tilt >= 0.0) ? 1.0 : -1.0;
+        float mappedX = clamp(uv.x - dirSign * stretchFactor * 0.22 * hingeDist, 0.0, 1.0);
+        vec2 sampleUv = vec2(mappedX, uv.y);
 
         vec3 sharpCol = texture2D(u_sharp, sampleUv).rgb;
         vec3 blurCol = texture2D(u_blurred, sampleUv).rgb;
 
-        // 高斯模糊隨傾斜角度與折疊深度平順過渡（非拉絲，純粹高斯毛玻璃景深）
-        float foldDepth = smoothstep(0.0, 1.0, sideBias * 0.85 + abs(xFromCenter) * 0.15);
-        float tiltPower = clamp(max(absX, absY * 0.65), 0.0, 1.0);
-        float mixAmt = clamp(foldDepth * tiltPower * u_blurAmt, 0.0, 1.0);
+        float falloff = smoothstep(0.08, 1.0, hingeDist);
+        float blurMix = clamp(falloff * absTilt * u_blurAmt * 1.25, 0.0, 1.0);
+        float shadeAmt = clamp(falloff * absTilt * u_stretchAmt * 0.28, 0.0, 0.45);
 
-        vec3 outCol = mix(sharpCol, blurCol, mixAmt);
-        // 折疊深度處微弱暗化增加雙屏立體層次
-        outCol *= (1.0 - mixAmt * 0.10);
+        vec3 col = mix(sharpCol, blurCol, blurMix);
+        col *= (1.0 - shadeAmt);
 
-        gl_FragColor = vec4(outCol, 1.0);
+        gl_FragColor = vec4(col, 1.0);
       }
     `;
 
@@ -528,61 +471,51 @@
       }
     });
 
-    let rawG = 0, rawB = 0, baseG = null, baseB = null;
-    let targetX = 0, targetY = 0, smoothX = 0, smoothY = 0, hasGyro = false;
+    let rawG = 0, baseG = null, targetTilt = 0, smoothTilt = 0, hasGyro = false;
 
     function onGyro(e) {
-      if (e.gamma == null || e.beta == null) return;
+      if (e.gamma == null) return;
       hasGyro = true;
-      rawG = e.gamma; rawB = e.beta;
+      rawG = e.gamma;
       if (baseG === null) baseG = rawG;
-      if (baseB === null) baseB = rawB;
-      targetX = Math.max(-1, Math.min(1, ((rawG - baseG) / 36.0) * cfg.sens));
-      targetY = Math.max(-1, Math.min(1, ((rawB - baseB) / 35.0) * cfg.sens));
+      const delta = ((rawG - baseG) / 36.0) * cfg.sens;
+      targetTilt = Math.max(-1, Math.min(1, delta));
     }
 
-    recenterBtn.addEventListener('click', () => { baseG = rawG; baseB = rawB; });
+    recenterBtn.addEventListener('click', () => { baseG = rawG; });
 
     window.addEventListener('pointermove', e => {
       if (hasGyro) return;
-      targetX = Math.max(-1, Math.min(1, ((e.clientX / window.innerWidth) - 0.5) * 2.0 * cfg.sens));
-      targetY = Math.max(-1, Math.min(1, ((e.clientY / window.innerHeight) - 0.5) * 2.0 * cfg.sens));
+      targetTilt = Math.max(-1, Math.min(1, ((e.clientX / window.innerWidth) - 0.5) * 2.0 * cfg.sens));
     });
 
     function resize() {
-      const rect = document.documentElement.getBoundingClientRect();
-      const w = rect.width || window.innerWidth;
-      const h = rect.height || window.innerHeight;
       const dpr = Math.min(window.devicePixelRatio || 1, 3);
-      canvas.width = Math.max(1, Math.floor(w * dpr));
-      canvas.height = Math.max(1, Math.floor(h * dpr));
+      canvas.width = Math.max(1, Math.floor(window.innerWidth * dpr));
+      canvas.height = Math.max(1, Math.floor(window.innerHeight * dpr));
       ensureRTs(canvas.width, canvas.height);
     }
     window.addEventListener('resize', resize);
-    window.addEventListener('orientationchange', () => setTimeout(resize, 120));
     resize();
 
     const uGaussSrc = gl.getUniformLocation(pGauss, 'u_src');
     const uGaussStep = gl.getUniformLocation(pGauss, 'u_step');
-
     const uSharp = gl.getUniformLocation(pFinal, 'u_sharp');
     const uBlurred = gl.getUniformLocation(pFinal, 'u_blurred');
     const uTilt = gl.getUniformLocation(pFinal, 'u_tilt');
     const uBlurAmt = gl.getUniformLocation(pFinal, 'u_blurAmt');
-    const uFoldAmt = gl.getUniformLocation(pFinal, 'u_foldAmt');
+    const uStretchAmt = gl.getUniformLocation(pFinal, 'u_stretchAmt');
 
     function render() {
       if (isVid && bgVideo.readyState >= bgVideo.HAVE_CURRENT_DATA) {
         uploadSrc(bgVideo);
       }
 
-      smoothX += (targetX - smoothX) * 0.14;
-      smoothY += (targetY - smoothY) * 0.14;
+      smoothTilt += (targetTilt - smoothTilt) * 0.14;
 
-      // 兩輪可分離高斯模糊（水平 + 垂直），純粹均勻高斯、不產生拉絲
       bindQuad(pGauss);
       gl.viewport(0, 0, fboW, fboH);
-      const spread = 2.6 * Math.max(0.25, cfg.blur);
+      const spread = 2.8 * Math.max(0.25, cfg.blur);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, fboB);
       gl.activeTexture(gl.TEXTURE0);
@@ -598,12 +531,12 @@
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, fboB);
       gl.bindTexture(gl.TEXTURE_2D, texA);
-      gl.uniform2f(uGaussStep, (spread * 1.4) / fboW, 0.0);
+      gl.uniform2f(uGaussStep, (spread * 1.35) / fboW, 0.0);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, fboA);
       gl.bindTexture(gl.TEXTURE_2D, texB);
-      gl.uniform2f(uGaussStep, 0.0, (spread * 1.4) / fboH);
+      gl.uniform2f(uGaussStep, 0.0, (spread * 1.35) / fboH);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -618,9 +551,9 @@
       gl.bindTexture(gl.TEXTURE_2D, texA);
       gl.uniform1i(uBlurred, 1);
 
-      gl.uniform2f(uTilt, smoothX, smoothY);
+      gl.uniform1f(uTilt, smoothTilt);
       gl.uniform1f(uBlurAmt, cfg.blur);
-      gl.uniform1f(uFoldAmt, cfg.fold);
+      gl.uniform1f(uStretchAmt, cfg.stretch);
 
       gl.drawArrays(gl.TRIANGLES, 0, 6);
       requestAnimationFrame(render);
