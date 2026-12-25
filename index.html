@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <!-- iOS Safari 加入主畫面全螢幕 PWA 設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="iPhone Solo" />
+  <meta name="theme-color" content="#000000" />
+  <title>iPhone Solo — Full Experience</title>
+  <style>
+    :root {
+      --glass-bg: rgba(24, 24, 28, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --accent: #0a84ff;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #000;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #glcanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      z-index: 1;
+    }
+
+    /* 啟動授權畫面 */
+    #onboarding {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      text-align: center;
+      background: radial-gradient(circle at 50% 30%, rgba(45, 55, 95, 0.55), rgba(0, 0, 0, 0.92));
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      transition: opacity 0.4s ease, visibility 0.4s ease;
+    }
+    #onboarding.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.2);
+      margin-bottom: 16px;
+    }
+    #onboarding h1 {
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+    }
+    #onboarding p {
+      font-size: 14px;
+      line-height: 1.55;
+      color: rgba(255,255,255,0.72);
+      max-width: 310px;
+      margin-bottom: 26px;
+    }
+    .btn-primary {
+      width: 100%;
+      max-width: 280px;
+      padding: 15px 24px;
+      border-radius: 16px;
+      border: none;
+      background: #fff;
+      color: #000;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 10px 30px rgba(255,255,255,0.18);
+      transition: transform 0.15s ease;
+    }
+    .btn-primary:active { transform: scale(0.97); }
+    .sub-tip {
+      margin-top: 18px;
+      font-size: 12px;
+      color: rgba(255,255,255,0.48);
+    }
+
+    /* 懸浮控制膠囊與抽屜面板 */
+    #hudTrigger {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      right: 16px;
+      z-index: 20;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(20, 20, 24, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.3s ease;
+    }
+    #hudTrigger.ghost {
+      opacity: 0.15;
+    }
+
+    #drawer {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 25;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 26px;
+      padding: 18px 20px 20px;
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      transform: translateY(0);
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+      max-height: 78dvh;
+      overflow-y: auto;
+    }
+    #drawer.collapsed {
+      transform: translateY(calc(100% + 40px));
+      opacity: 0;
+      pointer-events: none;
+    }
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .drawer-title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .drawer-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .chip-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .chip-btn.active {
+      background: #fff;
+      color: #000;
+      border-color: #fff;
+    }
+
+    .upload-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .upload-card {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.12);
+      border: 1px dashed rgba(255,255,255,0.3);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: rgba(0,0,0,0.35);
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+    .mode-tab {
+      padding: 8px 4px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: rgba(255,255,255,0.65);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mode-tab.active {
+      background: rgba(255,255,255,0.2);
+      color: #fff;
+    }
+
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: rgba(255,255,255,0.78);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #fff;
+      height: 4px;
+      background: rgba(255,255,255,0.2);
+      border-radius: 4px;
+    }
+    .toggle-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .toggle-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.07);
+      font-size: 12px;
+    }
+    #fileInput { display: none; }
+  </style>
+</head>
+<body>
+
+  <canvas id="glcanvas"></canvas>
+
+  <!-- 首次進入授權與說明 -->
+  <div id="onboarding">
+    <div class="badge">iPhone Duo Optical Illusion</div>
+    <h1>iPhone Solo</h1>
+    <p>傾斜你的 iPhone 體驗即時 3D 摺疊透視、折痕陰影與漸進式光學模糊。<br>建議先拍一張「主畫面截圖」，並用 Safari「加入主畫面」全螢幕使用。</p>
+    <button class="btn-primary" id="enableMotionBtn">啟用動作感測器</button>
+    <div class="sub-tip">支援陀螺儀實時感應 · 桌面端可拖曳滑鼠預覽</div>
+  </div>
+
+  <!-- 右上角設定按鈕 -->
+  <button id="hudTrigger" class="hidden">設定</button>
+
+  <!-- 完整設定抽屜 -->
+  <div id="drawer" class="collapsed">
+    <div class="drawer-header">
+      <span class="drawer-title">iPhone Solo 控制台</span>
+      <div class="drawer-actions">
+        <button class="chip-btn" id="calibrateBtn">歸零校準</button>
+        <button class="chip-btn" id="hideUiBtn">純淨全螢幕</button>
+      </div>
+    </div>
+
+    <!-- 圖片/截圖載入 -->
+    <div class="upload-row">
+      <label class="upload-card" for="fileInput">📷 載入主畫面截圖 / 圖片</label>
+      <button class="upload-card" id="resetDemoBtn" style="border-style:solid;">✨ 切換內建桌面樣式</button>
+      <input type="file" id="fileInput" accept="image/*" />
+    </div>
+
+    <!-- 摺疊模式切換 -->
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-mode="0">左右對摺 (Duo)</button>
+      <button class="mode-tab" data-mode="1">上下翻蓋 (Flip)</button>
+      <button class="mode-tab" data-mode="2">雙軸自由視差</button>
+    </div>
+
+    <!-- 精細物理與光學參數 -->
+    <div class="slider-group">
+      <div class="slider-row">
+        <div class="slider-label"><span>傾斜靈敏度 (Sensitivity)</span><span id="valSens">1.35x</span></div>
+        <input type="range" id="sensRange" min="0.4" max="3.0" step="0.05" value="1.35" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>摺疊模糊強度 (Optical Blur)</span><span id="valBlur">1.00</span></div>
+        <input type="range" id="blurRange" min="0.0" max="2.2" step="0.05" value="1.0" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>3D 折疊景深透視 (3D Fold Depth)</span><span id="valDepth">0.85</span></div>
+        <input type="range" id="depthRange" min="0.0" max="1.6" step="0.05" value="0.85" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>中央折痕陰影與高光 (Crease)</span><span id="valCrease">0.75</span></div>
+        <input type="range" id="creaseRange" min="0.0" max="1.5" step="0.05" value="0.75" />
+      </div>
+    </div>
+
+    <div class="toggle-grid">
+      <label class="toggle-item">
+        <span>隱藏頂部狀態列</span>
+        <input type="checkbox" id="cropStatusCheck" />
+      </label>
+      <label class="toggle-item">
+        <span>玻璃色散反光</span>
+        <input type="checkbox" id="specularCheck" checked />
+      </label>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('glcanvas');
+    const gl = canvas.getContext('webgl', {
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance'
+    });
+
+    // UI 元素
+    const onboarding = document.getElementById('onboarding');
+    const enableMotionBtn = document.getElementById('enableMotionBtn');
+    const hudTrigger = document.getElementById('hudTrigger');
+    const drawer = document.getElementById('drawer');
+    const calibrateBtn = document.getElementById('calibrateBtn');
+    const hideUiBtn = document.getElementById('hideUiBtn');
+    const fileInput = document.getElementById('fileInput');
+    const resetDemoBtn = document.getElementById('resetDemoBtn');
+
+    // 狀態參數
+    const state = {
+      mode: 0,           // 0: 左右對摺 (Gamma), 1: 上下翻蓋 (Beta), 2: 雙軸自由
+      sensitivity: 1.35,
+      blurStrength: 1.0,
+      foldDepth: 0.85,
+      creaseStrength: 0.75,
+      cropStatus: false,
+      specular: true,
+      imgAspect: 9 / 19.5,
+      demoIndex: 0
+    };
+
+    // 綁定滑桿與切換
+    const bindSlider = (id, labelId, key, suffix = '') => {
+      const el = document.getElementById(id);
+      const lbl = document.getElementById(labelId);
+      el.addEventListener('input', () => {
+        state[key] = parseFloat(el.value);
+        lbl.textContent = state[key].toFixed(2) + suffix;
+      });
+    };
+    bindSlider('sensRange', 'valSens', 'sensitivity', 'x');
+    bindSlider('blurRange', 'valBlur', 'blurStrength');
+    bindSlider('depthRange', 'valDepth', 'foldDepth');
+    bindSlider('creaseRange', 'valCrease', 'creaseStrength');
+
+    document.getElementById('cropStatusCheck').addEventListener('change', (e) => {
+      state.cropStatus = e.target.checked;
+    });
+    document.getElementById('specularCheck').addEventListener('change', (e) => {
+      state.specular = e.target.checked;
+    });
+
+    document.querySelectorAll('.mode-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        state.mode = parseInt(tab.dataset.mode, 10);
+      });
+    });
+
+    // 抽屜開關邏輯
+    let ghostTimer = null;
+    function wakeHud() {
+      hudTrigger.classList.remove('ghost');
+      clearTimeout(ghostTimer);
+      ghostTimer = setTimeout(() => {
+        if (drawer.classList.contains('collapsed')) {
+          hudTrigger.classList.add('ghost');
+        }
+      }, 2800);
+    }
+
+    hudTrigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      drawer.classList.toggle('collapsed');
+      wakeHud();
+    });
+
+    hideUiBtn.addEventListener('click', () => {
+      drawer.classList.add('collapsed');
+      hudTrigger.classList.add('ghost');
+    });
+
+    canvas.addEventListener('click', () => {
+      if (!drawer.classList.contains('collapsed')) {
+        drawer.classList.add('collapsed');
+      }
+      wakeHud();
+    });
+
+    // 生成高擬真 iOS 桌面預設紋理（方便尚未上傳截圖時就能看出 Icons 摺疊效果）
+    function generateMockHomeScreen(variant = 0) {
+      const c = document.createElement('canvas');
+      c.width = 1170;
+      c.height = 2532;
+      const ctx = c.getContext('2d');
+
+      // 背景漸層桌布
+      const palettes = [
+        ['#0f2027', '#203a43', '#2c5364', '#4facfe'],
+        ['#1a0b2e', '#3b185f', '#a12568', '#fec260'],
+        ['#090d16', '#162238', '#2a4d69', '#63ace5']
+      ];
+      const p = palettes[variant % palettes.length];
+      const bg = ctx.createLinearGradient(0, 0, c.width, c.height);
+      bg.addColorStop(0, p[0]);
+      bg.addColorStop(0.4, p[1]);
+      bg.addColorStop(0.75, p[2]);
+      bg.addColorStop(1, p[3]);
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      // 發光光暈球體
+      const orb = ctx.createRadialGradient(585, 950, 40, 585, 950, 620);
+      orb.addColorStop(0, 'rgba(255,255,255,0.32)');
+      orb.addColorStop(0.5, 'rgba(110,190,255,0.14)');
+      orb.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = orb;
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      // 頂部時間與 Widget
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.font = '600 42px -apple-system, sans-serif';
+      ctx.fillText('9:41', 110, 115);
+
+      // 大型天氣/時鐘 Widget
+      roundRect(ctx, 90, 210, 990, 420, 64, 'rgba(255,255,255,0.16)');
+      ctx.fillStyle = '#fff';
+      ctx.font = '300 130px -apple-system, sans-serif';
+      ctx.fillText('22°', 150, 385);
+      ctx.font = '500 38px -apple-system, sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.fillText('晴朗 · iPhone Duo 視差模擬', 155, 455);
+      ctx.fillText('向左或向右傾斜手機觀察螢幕摺疊', 155, 515);
+
+      // 4x4 App 圖示網格
+      const appColors = [
+        ['#34c759', '#28a745'], ['#007aff', '#0051d5'], ['#ff9500', '#ff5e3a'], ['#ff2d55', '#d91e48'],
+        ['#5856d6', '#3634a3'], ['#5ac8fa', '#007aff'], ['#ffcc00', '#ff9500'], ['#af52de', '#8944ab'],
+        ['#ff3b30', '#c92a2a'], ['#30b0c7', '#1c7ed6'], ['#34c759', '#0ca678'], ['#8e8e93', '#495057'],
+        ['#0a84ff', '#0040dd'], ['#ff6482', '#e64980'], ['#64d2ff', '#228be6'], ['#bf5af2', '#9c36b5']
+      ];
+      const names = ['電話', 'Safari', '訊息', '音樂', '相機', '照片', '地圖', '天氣', '備忘錄', '提醒事項', '行事曆', '設定', 'App Store', '健康', '錢包', '檔案'];
+
+      const startX = 110, startY = 720, gapX = 255, gapY = 275, size = 180;
+      for (let r = 0; r < 4; r++) {
+        for (let col = 0; col < 4; col++) {
+          const idx = r * 4 + col;
+          const x = startX + col * gapX;
+          const y = startY + r * gapY;
+          const g = ctx.createLinearGradient(x, y, x, y + size);
+          g.addColorStop(0, appColors[idx][0]);
+          g.addColorStop(1, appColors[idx][1]);
+          roundRect(ctx, x, y, size, size, 42, g);
+
+          // 圖示內部高光符號
+          ctx.fillStyle = 'rgba(255,255,255,0.88)';
+          ctx.beginPath();
+          ctx.arc(x + size / 2, y + size / 2, 42, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = 'rgba(255,255,255,0.9)';
+          ctx.font = '500 32px -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(names[idx], x + size / 2, y + size + 46);
+          ctx.textAlign = 'left';
+        }
+      }
+
+      // 底部 Dock
+      roundRect(ctx, 64, 2170, 1042, 260, 78, 'rgba(255,255,255,0.22)');
+      for (let i = 0; i < 4; i++) {
+        const x = 110 + i * 255;
+        const y = 2210;
+        const g = ctx.createLinearGradient(x, y, x, y + 180);
+        g.addColorStop(0, appColors[i][0]);
+        g.addColorStop(1, appColors[i][1]);
+        roundRect(ctx, x, y, 180, 180, 42, g);
+      }
+
+      state.imgAspect = c.width / c.height;
+      return c;
+    }
+
+    function roundRect(ctx, x, y, w, h, r, fill) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+
+    // WebGL 著色器：完整 3D 摺疊透視 + 非對稱光學毛玻璃散景 + 折痕環境光遮蔽 + 玻璃色散反光
+    const vsSource = `
+      attribute vec2 a_pos;
+      varying vec2 v_uv;
+      void main() {
+        v_uv = a_pos * 0.5 + 0.5;
+        v_uv.y = 1.0 - v_uv.y;
+        gl_Position = vec4(a_pos, 0.0, 1.0);
+      }
+    `;
+
+    const fsSource = `
+      precision highp float;
+      uniform sampler2D u_tex;
+      uniform vec2 u_res;
+      uniform vec2 u_tilt;       // x: 左右傾斜 (-1~1), y: 上下傾斜 (-1~1)
+      uniform int u_mode;        // 0: 左右對摺, 1: 上下翻蓋, 2: 雙軸自由
+      uniform float u_blurMul;
+      uniform float u_depthMul;
+      uniform float u_creaseMul;
+      uniform float u_cropStatus;
+      uniform float u_specular;
+      uniform float u_imgAspect;
+      varying vec2 v_uv;
+
+      // 黃金角度螺旋 24 點散景取樣（消除環狀偽影，平滑如原生 iOS 毛玻璃）
+      vec4 bokehBlur(vec2 uv, float radius, vec2 aspectFix, float chroma) {
+        if (radius <= 0.0004) {
+          return texture2D(u_tex, uv);
+        }
+        vec4 acc = vec4(0.0);
+        float totalWeight = 0.0;
+        const int SAMPLES = 24;
+        const float GOLDEN_ANGLE = 2.39996323;
+
+        for (int i = 0; i < SAMPLES; i++) {
+          float fi = float(i);
+          float r = sqrt((fi + 0.5) / float(SAMPLES)) * radius;
+          float theta = fi * GOLDEN_ANGLE;
+          vec2 offset = vec2(cos(theta), sin(theta)) * r * aspectFix;
+
+          // 輕微色散 (Chromatic Aberration) 模擬折疊玻璃折射
+          vec2 uvR = clamp(uv + offset * (1.0 + chroma), 0.001, 0.999);
+          vec2 uvG = clamp(uv + offset, 0.001, 0.999);
+          vec2 uvB = clamp(uv + offset * (1.0 - chroma), 0.001, 0.999);
+
+          float w = 1.0 - (fi / float(SAMPLES)) * 0.35;
+          acc.r += texture2D(u_tex, uvR).r * w;
+          acc.g += texture2D(u_tex, uvG).g * w;
+          acc.b += texture2D(u_tex, uvB).b * w;
+          acc.a += 1.0 * w;
+          totalWeight += w;
+        }
+        return acc / totalWeight;
+      }
+
+      void main() {
+        float screenAspect = u_res.x / u_res.y;
+        vec2 uv = v_uv;
+
+        // 保持圖片滿版裁切 (Object-Fit: Cover)
+        if (screenAspect > u_imgAspect) {
+          float scale = u_imgAspect / screenAspect;
+          uv.y = (uv.y - 0.5) * scale + 0.5;
+        } else {
+          float scale = screenAspect / u_imgAspect;
+          uv.x = (uv.x - 0.5) * scale + 0.5;
+        }
+
+        // 若開啟「隱藏狀態列」，微幅放大頂部裁掉時間與電池圖示
+        if (u_cropStatus > 0.5) {
+          uv.y = uv.y * 0.955 + 0.045;
+        }
+
+        float foldAmt = 0.0;
+        float distFromHinge = 0.0;
+        float signedSide = 0.0; // -1 左/上側, +1 右/下側
+        float hingeCoord = 0.5;
+
+        if (u_mode == 0) {
+          // 左右對摺模式 (iPhone Duo 經典書籍對摺)
+          foldAmt = u_tilt.x;
+          signedSide = (uv.x - 0.5) * 2.0;
+          distFromHinge = abs(signedSide);
+          hingeCoord = uv.x;
+        } else if (u_mode == 1) {
+          // 上下翻蓋模式 (Flip 摺疊)
+          foldAmt = u_tilt.y;
+          signedSide = (uv.y - 0.5) * 2.0;
+          distFromHinge = abs(signedSide);
+          hingeCoord = uv.y;
+        } else {
+          // 雙軸自由視差
+          foldAmt = length(u_tilt) * sign(u_tilt.x + u_tilt.y * 0.5);
+          vec2 dir = normalize(u_tilt + vec2(0.0001));
+          signedSide = dot((uv - 0.5) * 2.0, dir);
+          distFromHinge = abs(signedSide);
+          hingeCoord = 0.5 + signedSide * 0.5;
+        }
+
+        float absFold = clamp(abs(foldAmt), 0.0, 1.0);
+
+        // 非對稱折疊機制：向哪一側傾斜，那一側就產生「折疊收起 + 景深散焦」
+        float activeWing = smoothstep(-0.15, 0.85, signedSide * sign(foldAmt));
+        float symmetricWing = pow(clamp(distFromHinge, 0.0, 1.0), 1.85);
+        float blurMask = mix(symmetricWing, symmetricWing * (0.35 + 0.95 * activeWing), 0.72);
+
+        // 3D 透視摺疊變形 (模擬螢幕沿著鉸鏈向內/向外折疊的透視收縮與梯形傾斜)
+        float perspectiveCompress = 1.0 - absFold * u_depthMul * 0.22 * activeWing * distFromHinge;
+        float keystone = 1.0 + foldAmt * u_depthMul * 0.12 * signedSide * distFromHinge;
+
+        vec2 warpedUv = uv;
+        if (u_mode == 0) {
+          warpedUv.x = 0.5 + (uv.x - 0.5) / max(perspectiveCompress, 0.55);
+          warpedUv.y = 0.5 + (uv.y - 0.5) * keystone;
+        } else if (u_mode == 1) {
+          warpedUv.y = 0.5 + (uv.y - 0.5) / max(perspectiveCompress, 0.55);
+          warpedUv.x = 0.5 + (uv.x - 0.5) * keystone;
+        } else {
+          warpedUv = 0.5 + (uv - 0.5) / max(perspectiveCompress, 0.65);
+        }
+
+        // 邊緣黑邊裁切（真實摺疊時螢幕邊緣會內縮露出微幅黑色機身背景）
+        float edgeMask = step(0.0, warpedUv.x) * step(warpedUv.x, 1.0) * step(0.0, warpedUv.y) * step(warpedUv.y, 1.0);
+        warpedUv = clamp(warpedUv, 0.001, 0.999);
+
+        // 計算光學模糊半徑
+        float blurRadius = blurMask * absFold * 0.048 * u_blurMul;
+        vec2 aspectFix = vec2(u_res.y / u_res.x, 1.0);
+        float chroma = (u_specular > 0.5) ? (absFold * blurMask * 0.18) : 0.0;
+
+        vec4 col = bokehBlur(warpedUv, blurRadius, aspectFix, chroma);
+
+        // 1. 折疊側的暗化景深（模擬螢幕轉離視線角度後亮度下降）
+        float wingShade = 1.0 - absFold * activeWing * distFromHinge * 0.24 * u_depthMul;
+        col.rgb *= wingShade;
+
+        // 2. 中央鉸鏈折痕陰影與玻璃反光線 (Hinge Crease + Specular Glint)
+        float distHingeAbs = abs(hingeCoord - 0.5);
+        float creaseShadow = exp(-pow(distHingeAbs * 42.0, 2.0)) * absFold * 0.32 * u_creaseMul;
+        float creaseHighlight = exp(-pow((distHingeAbs - 0.006 * sign(foldAmt)) * 140.0, 2.0)) * absFold * 0.28 * u_creaseMul;
+        col.rgb = col.rgb * (1.0 - creaseShadow) + vec3(creaseHighlight);
+
+        // 3. 玻璃表面掃光反光 (Specular Sweep)
+        if (u_specular > 0.5) {
+          float sweepPos = 0.5 + foldAmt * 0.45;
+          float sheen = exp(-pow((hingeCoord - sweepPos) * 5.5, 2.0)) * absFold * 0.11;
+          col.rgb += vec3(0.85, 0.92, 1.0) * sheen;
+        }
+
+        // 套用邊緣內縮黑邊
+        col.rgb *= edgeMask;
+
+        gl_FragColor = vec4(col.rgb, 1.0);
+      }
+    `;
+
+    function createShader(type, source) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, source);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+        console.error(gl.getShaderInfoLog(s));
+      }
+      return s;
+    }
+
+    const program = gl.createProgram();
+    gl.attachShader(program, createShader(gl.VERTEX_SHADER, vsSource));
+    gl.attachShader(program, createShader(gl.FRAGMENT_SHADER, fsSource));
+    gl.linkProgram(program);
+    gl.useProgram(program);
+
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+
+    const aPos = gl.getAttribLocation(program, 'a_pos');
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+    // 紋理管理
+    const texture = gl.createTexture();
+    function uploadTexture(source) {
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    }
+
+    // 載入初始內建桌面
+    uploadTexture(generateMockHomeScreen(0));
+
+    resetDemoBtn.addEventListener('click', () => {
+      state.demoIndex = (state.demoIndex + 1) % 3;
+      uploadTexture(generateMockHomeScreen(state.demoIndex));
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const img = new Image();
+      img.onload = () => {
+        state.imgAspect = img.naturalWidth / img.naturalHeight;
+        uploadTexture(img);
+        URL.revokeObjectURL(img.src);
+      };
+      img.src = URL.createObjectURL(file);
+    });
+
+    // Uniform 位置
+    const loc = {
+      res: gl.getUniformLocation(program, 'u_res'),
+      tilt: gl.getUniformLocation(program, 'u_tilt'),
+      mode: gl.getUniformLocation(program, 'u_mode'),
+      blurMul: gl.getUniformLocation(program, 'u_blurMul'),
+      depthMul: gl.getUniformLocation(program, 'u_depthMul'),
+      creaseMul: gl.getUniformLocation(program, 'u_creaseMul'),
+      cropStatus: gl.getUniformLocation(program, 'u_cropStatus'),
+      specular: gl.getUniformLocation(program, 'u_specular'),
+      imgAspect: gl.getUniformLocation(program, 'u_imgAspect')
+    };
+
+    // 陀螺儀與平滑濾波器 (EMA Low-Pass Filter + 基準角度自動校準)
+    let rawGamma = 0, rawBeta = 0;
+    let baseGamma = null, baseBeta = null;
+    let targetTiltX = 0, targetTiltY = 0;
+    let smoothTiltX = 0, smoothTiltY = 0;
+    let hasGyro = false;
+
+    function handleDeviceOrientation(e) {
+      if (e.gamma == null || e.beta == null) return;
+      hasGyro = true;
+      rawGamma = e.gamma;
+      rawBeta = e.beta;
+
+      if (baseGamma === null) baseGamma = rawGamma;
+      if (baseBeta === null) baseBeta = rawBeta;
+
+      // 左右傾斜 (±38度滿載) 與 前後傾斜 (±35度滿載)
+      const normX = ((rawGamma - baseGamma) / 38.0) * state.sensitivity;
+      const normY = ((rawBeta - baseBeta) / 35.0) * state.sensitivity;
+
+      targetTiltX = Math.max(-1, Math.min(1, normX));
+      targetTiltY = Math.max(-1, Math.min(1, normY));
+    }
+
+    calibrateBtn.addEventListener('click', () => {
+      baseGamma = rawGamma;
+      baseBeta = rawBeta;
+    });
+
+    enableMotionBtn.addEventListener('click', async () => {
+      try {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          const permission = await DeviceOrientationEvent.requestPermission();
+          if (permission === 'granted') {
+            window.addEventListener('deviceorientation', handleDeviceOrientation, true);
+          }
+        } else {
+          window.addEventListener('deviceorientation', handleDeviceOrientation, true);
+        }
+      } catch (err) {
+        console.warn('Motion permission error:', err);
+      }
+      onboarding.classList.add('hidden');
+      hudTrigger.classList.remove('hidden');
+      drawer.classList.remove('collapsed');
+      wakeHud();
+    });
+
+    // 桌面端滑鼠 / 單指觸控拖曳模擬（無陀螺儀時自動啟用）
+    let isPointerDown = false;
+    window.addEventListener('pointerdown', (e) => {
+      if (e.target === canvas) isPointerDown = true;
+    });
+    window.addEventListener('pointerup', () => {
+      isPointerDown = false;
+      if (!hasGyro) {
+        targetTiltX = 0;
+        targetTiltY = 0;
+      }
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (hasGyro) return;
+      if (!isPointerDown && e.pointerType === 'touch') return;
+      const nx = ((e.clientX / window.innerWidth) - 0.5) * 2.0 * state.sensitivity;
+      const ny = ((e.clientY / window.innerHeight) - 0.5) * 2.0 * state.sensitivity;
+      targetTiltX = Math.max(-1, Math.min(1, nx));
+      targetTiltY = Math.max(-1, Math.min(1, ny));
+    });
+
+    // 自適應 Retina 解析度
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // 主渲染迴圈 (120Hz ProMotion 支援)
+    function render() {
+      // 阻尼平滑插值，消除手部微顫抖
+      smoothTiltX += (targetTiltX - smoothTiltX) * 0.14;
+      smoothTiltY += (targetTiltY - smoothTiltY) * 0.14;
+
+      gl.uniform2f(loc.res, canvas.width, canvas.height);
+      gl.uniform2f(loc.tilt, smoothTiltX, smoothTiltY);
+      gl.uniform1i(loc.mode, state.mode);
+      gl.uniform1f(loc.blurMul, state.blurStrength);
+      gl.uniform1f(loc.depthMul, state.foldDepth);
+      gl.uniform1f(loc.creaseMul, state.creaseStrength);
+      gl.uniform1f(loc.cropStatus, state.cropStatus ? 1.0 : 0.0);
+      gl.uniform1f(loc.specular, state.specular ? 1.0 : 0.0);
+      gl.uniform1f(loc.imgAspect, state.imgAspect);
+
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      requestAnimationFrame(render);
+    }
+    render();
+  </script>
+</body>
+</html>
